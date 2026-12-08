@@ -253,7 +253,7 @@ Assuming roughly **2 to 3 hours per day** alongside college.
 
 | Phase | Goal | Time |
 |-------|------|------|
-| **0** | Learn Python basics (coming from C++), set up Git, venv | 1 week |
+<!-- | **0** | Learn Python basics (coming from C++), set up Git, venv | 1 week |  -->
 | **1** | Hotkey opens overlay, text question goes to LLM, answer streams back | 1 week |
 | **2** | Clipboard and selected-text context | 3 to 4 days |
 | **3** | **File search:** scanner, extractor, keyword search, then semantic search, then watcher | 2 to 3 weeks |
