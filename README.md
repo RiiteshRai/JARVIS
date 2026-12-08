@@ -267,8 +267,7 @@ Assuming roughly **2 to 3 hours per day** alongside college.
 - **Strong MVP (Phases 0 to 4):** about **6 to 8 weeks**. This alone is a solid internship project.
 - **Full version (all phases):** about **12 to 16 weeks**.
 
-Because you have 5 to 6 months, this fits, but **don't wait for the full version**. Finish Phase 3 or 4, polish it, then add the rest.
-
+ 
 ---
 
 ## 9. Safety and Privacy Rules
