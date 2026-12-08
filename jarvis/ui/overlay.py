@@ -3,61 +3,90 @@ import tkinter as tk
 
 
 class Overlay:
-    def __init__(self, events):
-        self.events = events                          # the queue we read notes from
+    def __init__(self, events, answers, on_submit):
+        self.events = events                          # notes from the hotkey thread
+        self.answers = answers                        # answers from the worker thread
+        self.on_submit = on_submit                    # function to call when Enter is pressed
 
-        self.root = tk.Tk()                           # the main window
-        self.root.overrideredirect(True)              # remove title bar and borders
-        self.root.attributes("-topmost", True)        # keep above all other windows
-        self.root.geometry("600x60+400+200")          # width x height + x + y
+        self.root = tk.Tk()
+        self.root.overrideredirect(True)
+        self.root.attributes("-topmost", True)
+        self.root.geometry("600x60+400+200")
 
-        frame = tk.Frame(self.root)                   # a container for the box and button
-        frame.pack(fill="both", expand=True, padx=8, pady=8)
-
-        # Pack the button FIRST so it keeps its space; the entry takes what is left
-   
+        frame = tk.Frame(self.root)
+        frame.pack(fill="x", padx=8, pady=8)          # fill x only: the answer area sits below it
 
         self.entry = tk.Entry(frame, font=("Segoe UI", 16))
-        self.entry.pack(side="left", fill="both", expand=True)
+        self.entry.pack(fill="both", expand=True)
 
-        self.root.bind("<Escape>", self.hide)         # Esc hides the bar (program keeps running)
-        self.root.withdraw()                          # start hidden
+        # The answer area is created now but NOT packed, so it stays invisible until needed
+        self.answer_box = tk.Text(self.root, wrap="word", font=("Segoe UI", 12),
+                                  height=10, state="disabled")   # disabled = read-only
+
+        self.entry.bind("<Return>", self.submit)      # Enter key -> submit()
+        self.root.bind("<Escape>", self.hide)
+        self.root.withdraw()
 
     def show(self):
-        self.entry.delete(0, tk.END)                  # clear old text
-        self.root.deiconify()                         # make the window visible
-        self.root.lift()                              # bring it to the front
-        self.root.focus_force()                       # ask Windows to give us keyboard focus
-        self.entry.focus_set()                        # put the cursor in the text box
+        self.answer_box.pack_forget()                 # hide the answer area from last time
+        self.root.geometry("600x60")                  # shrink back to bar size (position is kept)
+        self.entry.delete(0, tk.END)
+        self.root.deiconify()
+        self.root.lift()
+        self.root.focus_force()
+        self.entry.focus_set()
 
-    def hide(self, event=None):                       # event=None: tkinter passes one when called from bind()
-        self.root.withdraw()                          # hide, but do not quit
+    def hide(self, event=None):
+        self.root.withdraw()
 
     def toggle(self):
-        if self.root.state() == "withdrawn":          # currently hidden?
+        if self.root.state() == "withdrawn":
             self.show()
         else:
             self.hide()
 
     def quit(self):
-        self.root.destroy()                           # close the window; mainloop() then ends
+        self.root.destroy()
+
+    def submit(self, event=None):                     # event: tkinter passes one for key bindings
+        question = self.entry.get().strip()           # text in the box, minus spaces at the ends
+        if not question:                              # empty? do nothing
+            return
+        self.show_answer("Thinking...")               # immediate feedback
+        self.on_submit(question)                      # hand the question to whoever wired this up
+
+    def show_answer(self, text):
+        self.root.geometry("600x320")                 # make the window taller
+        self.answer_box.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        self.answer_box.config(state="normal")        # unlock to change the text
+        self.answer_box.delete("1.0", tk.END)         # clear (Text indexes are "line.column")
+        self.answer_box.insert(tk.END, text)          # write the new text
+        self.answer_box.config(state="disabled")      # lock again
 
     def _poll(self):
         try:
             while True:
-                event = self.events.get_nowait()      # read a note without waiting
+                event = self.events.get_nowait()
                 if event == "toggle":
                     self.toggle()
-                elif event =="quit":
+                elif event == "quit":
                     self.quit()
                     return
-        except queue.Empty:                           # the queue ran out of notes
+        except queue.Empty:
             pass
+
         try:
-            self.root.after(50, self._poll)           # check again in 50 ms
-        except tk.TclError:                           # window already destroyed: stop quietly
+            while True:                                # also check for finished answers
+                answer = self.answers.get_nowait()
+                self.show_answer(answer)
+        except queue.Empty:
+            pass
+
+        try:
+            self.root.after(50, self._poll)
+        except tk.TclError:
             pass
 
     def run(self):
-        self._poll()                                  # start the checking loop
-        self.root.mainloop()                          # run the window until it is destroyed
+        self._poll()
+        self.root.mainloop()

@@ -1,17 +1,33 @@
 import queue
+import threading                                   # lets us run work in the background
 
-from jarvis import config, hotkey                 # our settings and hotkey module
-from jarvis.ui.overlay import Overlay             # our window class
+from jarvis import config, hotkey
+from jarvis.llm.client import LLMClient
+from jarvis.ui.overlay import Overlay
 
 
 def main():
-    events = queue.Queue()
-    hotkey.register(events, config.HOTKEY,config.CLOSEKEY)
+    events = queue.Queue()                         # hotkey thread -> window
+    answers = queue.Queue()                        # worker thread -> window
+    client = LLMClient()
+
+    def ask_in_background(question):
+        def work():                                # runs on the worker thread
+            try:
+                answers.put(client.ask(question))  # slow call; only this thread waits
+            except Exception as e:                 # busy model, no internet, bad key...
+                answers.put(f"Error: {e}")         # show it in the window instead of crashing
+
+        # daemon=True: if the program quits while a call is running, don't wait for it
+        threading.Thread(target=work, daemon=True).start()
+
+    hotkey.register(events, config.HOTKEY, config.CLOSEKEY)
     try:
-        overlay = Overlay(events)
+        overlay = Overlay(events, answers, ask_in_background)
         overlay.run()
     finally:
-        hotkey.unregister_all()  
+        hotkey.unregister_all()
 
-if __name__ == "__main__":                        # run main() only when this file is run directly
+
+if __name__ == "__main__":
     main()
