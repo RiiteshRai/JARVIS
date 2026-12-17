@@ -11,14 +11,14 @@ def main():
     answers = queue.Queue()                        # worker thread -> window
     client = LLMClient()
 
-    def ask_in_background(question):
+    def ask_in_background(question, image=None):
         def work():                                # runs on the worker thread
             try:
-                answers.put(client.ask(question))  # slow call; only this thread waits
-            except Exception as e:                 # busy model, no internet, bad key...
-                answers.put(f"Error: {e}")         # show it in the window instead of crashing
+                answers.put(client.ask(question, image))   # slow call; only this thread waits
+            except Exception as e:                 # reached only after all retries failed
+                answers.put(f"Error: {e}")
 
-        # daemon=True: if the program quits while a call is running, don't wait for it
+        # daemon=True: if the program quits mid-call, don't wait for it
         threading.Thread(target=work, daemon=True).start()
 
     hotkey.register(events, config.HOTKEY, config.CLOSEKEY)
@@ -26,7 +26,7 @@ def main():
         overlay = Overlay(events, answers, ask_in_background)
         overlay.run()
     finally:
-        hotkey.unregister_all()
+        hotkey.unregister_all()                    # runs on normal quit and on errors
 
 
 if __name__ == "__main__":
